@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>رژیم من</title>
+<meta name="claude:search" content="A Persian daily diet checklist. Enter foods for breakfast, lunch, dinner and snacks, then tick each square when eaten. Ticks reset each day.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;800&display=swap">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#f1f8ee;--card:#fff;--ink:#163524;--line:#d5e6d3;--main:#1f8a55;--head:#14553a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1c15;--card:#182a20;--ink:#e8f4ea;--line:#2c4737;--main:#48b97c;--head:#1d4a34}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1c15;--card:#182a20;--ink:#e8f4ea;--line:#2c4737;--main:#48b97c;--head:#1d4a34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8}
+main{max-width:600px;margin:auto;padding:16px}
+header{background:var(--head);color:#fff;border-radius:24px;padding:20px;margin-bottom:16px}
+h1{margin:0;font-size:1.7rem;font-weight:800}
+#status{margin:4px 0 0}
+section{--tone:#e79a1f;background:var(--card);border:2px solid transparent;border-top:6px solid var(--tone);border-radius:20px;padding:14px;margin-bottom:14px}
+section:nth-child(2){--tone:#2f9e5f}
+section:nth-child(3){--tone:#6a62c9}
+section:nth-child(4){--tone:#e0607a}
+section.now{border-color:var(--tone)}
+h2{margin:0;font-size:1.2rem}
+.row,form{display:flex;align-items:center;gap:10px;margin-top:10px}
+.row{border-bottom:1px solid var(--line);padding-bottom:8px}
+.row label{display:flex;flex:1;align-items:center;gap:12px;min-width:0;overflow-wrap:anywhere}
+input[type=checkbox]{width:28px;height:28px;flex:none;accent-color:var(--tone)}
+input:checked+span{text-decoration:line-through;opacity:.55}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit}
+button{font:inherit;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;padding:6px 14px}
+form button{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+#reset{width:100%}
+</style>
+</head>
+<body>
+<main>
+<header><h1>🥗 رژیم امروز من</h1>
+<p id="status" role="status"></p></header>
+<div id="meals"></div>
+<button id="reset">برداشتن همه‌ی تیک‌ها</button>
+</main>
+<script>
+const names = ['صبحانه', 'ناهار', 'شام', 'میان‌وعده'];
+const today = new Date().toDateString();
+let data = { day: today, meals: [[], [], [], []] }, canSave = true;
+try { data = JSON.parse(localStorage.getItem('diet')) || data; } catch (e) { canSave = false; }
+if (data.day !== today) { data.day = today; data.meals.flat().forEach(i => i.done = false); }
+const box = document.getElementById('meals'), status = document.getElementById('status');
+function save() { try { localStorage.setItem('diet', JSON.stringify(data)); canSave = true; } catch (e) { canSave = false; } }
+function make(tag, parent, props) { const e = Object.assign(document.createElement(tag), props); parent.append(e); return e; }
+function render() {
+  box.replaceChildren();
+  const now = data.meals.findIndex(m => m.some(i => !i.done));
+  const total = data.meals.flat().length;
+  status.textContent = !canSave ? 'این مرورگر اجازه‌ی ذخیره‌سازی نمی‌دهد.'
+    : !total ? 'غذاهای هر وعده را بنویسید و «افزودن» را بزنید.'
+    : now < 0 ? 'همه‌ی وعده‌ها تیک خوردند. آفرین!' : 'وعده‌ی بعدی: ' + names[now];
+  data.meals.forEach((items, m) => {
+    const s = make('section', box, { className: m === now ? 'now' : '' });
+    make('h2', s, { textContent: ['🍳', '🍲', '🌙', '🍎'][m] + ' ' + names[m] });
+    items.forEach((item, n) => {
+      const row = make('div', s, { className: 'row' });
+      const label = make('label', row, {});
+      const check = make('input', label, { type: 'checkbox', checked: item.done });
+      make('span', label, { textContent: item.text });
+      check.onchange = () => { item.done = check.checked; save(); render(); };
+      make('button', row, { textContent: 'حذف', onclick: () => { items.splice(n, 1); save(); render(); } });
+    });
+    const form = make('form', s, {});
+    const input = make('input', form, { type: 'text', required: true, placeholder: 'مثلاً نان و پنیر' });
+    input.setAttribute('aria-label', 'غذای ' + names[m]);
+    make('button', form, { textContent: 'افزودن' });
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      items.push({ text: input.value.trim(), done: false });
+      save(); render();
+    };
+  });
+}
+document.getElementById('reset').onclick = () => { data.meals.flat().forEach(i => i.done = false); save(); render(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && new Date().toDateString() !== today) location.reload(); });
+render();
+</script>
+</body>
+</html>
